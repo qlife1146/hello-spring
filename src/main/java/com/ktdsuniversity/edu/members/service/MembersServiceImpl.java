@@ -7,6 +7,8 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.ktdsuniversity.edu.common.utils.AuthUtils;
+import com.ktdsuniversity.edu.exceptions.HelloSpringException;
 import com.ktdsuniversity.edu.members.dao.MembersDao;
 import com.ktdsuniversity.edu.members.helpers.SHA256Util;
 import com.ktdsuniversity.edu.members.vo.LoginVO;
@@ -26,7 +28,10 @@ public class MembersServiceImpl implements MembersService {
 
     MembersVO membersVO = this.membersDao.selectMemberByEmail(registVO.getEmail());
     if (membersVO != null) {
-      throw new IllegalArgumentException(registVO.getEmail() + "은 이미 사용중입니다.");
+      throw new HelloSpringException(
+          "이미 사용 중인 이메일입니다.",
+          "members/regist",
+          registVO);
     }
 
     String salt = SHA256Util.generateSalt();
@@ -47,7 +52,13 @@ public class MembersServiceImpl implements MembersService {
 
   @Override
   public boolean updateMemberByEmail(UpdateVO updateVO) {
+    String loginUserEmail = AuthUtils.getUsername();
+    if (!updateVO.getEmail().equals(loginUserEmail)) {
+      throw new HelloSpringException("잘못된 접근입니다.", "errors/403");
+    }
+
     int updateCount = this.membersDao.updateMemberByEmail(updateVO);
+
     return updateCount == 1;
   }
 
@@ -80,7 +91,11 @@ public class MembersServiceImpl implements MembersService {
 
     // 2. 결과가 없다면 "이메일 또는 비밀번호가 잘못됐습니다" 예외 보내기 (IllegalArgumentsException)
     if (searchResult == null) {
-      throw new IllegalAccessError("이메일 또는 비밀번호가 잘못됐습니다.");
+      throw new HelloSpringException(
+          "이메일 또는 비밀번호가 잘못됐습니다.",
+          "members/login",
+          loginVO);
+
     }
 
     String inputPassword = loginVO.getPassword();
@@ -98,7 +113,7 @@ public class MembersServiceImpl implements MembersService {
       // 최근 로그인 실패 회수가 5 이상이라면 block-yn을 y로 변경
       this.membersDao.updateBlock(loginVO.getEmail());
 
-      throw new IllegalAccessError("이메일 또는 비밀번호가 잘못됐습니다.");
+      throw new HelloSpringException("이메일 또는 비밀번호가 잘못됐습니다.", "/");
     }
 
     if (searchResult.getBlockYn().equals("Y")) {
@@ -111,7 +126,7 @@ public class MembersServiceImpl implements MembersService {
       // 차단 시간이 현재 시간 - 120분보다 큰가?
       // (14:00 > 15:00-2:00 ?) -> '<' 지난 것으로 판단
       if (lastestBlockDateTime.isAfter(LocalDateTime.now().minusMinutes(120))) {
-        throw new IllegalArgumentException("이메일 또는 비밀번호가 잘못됐습니다.");
+        throw new HelloSpringException("이메일 또는 비밀번호가 잘못됐습니다.", "members/login", loginVO);
       }
     }
 

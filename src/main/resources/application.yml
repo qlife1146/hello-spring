@@ -1,7 +1,7 @@
-# 콘솔 로그 레벨 변경
-logging:
-  level:
-    root: debug
+# 콘솔 로그 레벨 변경(Logback 사용으로 인해 이건 사용 x)
+# logging:
+#   level:
+#     root: debug
 
 # spring.application.name=hello-spring
 

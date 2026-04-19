@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="30 seconds">
+  <appender name="ConsoleOutput" class="ch.qos.logback.core.ConsoleAppender">
+    <!-- encoders are assigned the type
+         ch.qos.logback.classic.encoder.PatternLayoutEncoder by default -->
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36}:%line -%kvp- %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <!-- <file>${user.home}/hello-spring/logFile.log</file> -->
+    <file>./log/logFile.log</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <fileNamePattern>./log/logFile.%d{yyyy-MM-dd}.log</fileNamePattern>
+    </rollingPolicy>
+
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36}:%line -%kvp- %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- 모든 로그 중 level 이상 수준만 출력
+      trace > debug > info > warn > error
+      ex: level="debug"
+          print -> debug, info, warn, error
+
+          debug: 파라미터 변화 출력
+          info: 결과 출력
+  -->
+
+  <root level="debug">
+    <appender-ref ref="ConsoleOutput" />
+    <!-- <appender-ref ref="FILE" /> -->
+  </root>
+</configuration>

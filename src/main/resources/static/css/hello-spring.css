@@ -8,6 +8,20 @@ body {
   color: #333;
 }
 
+div.wrapper {
+  width: 100%;
+  max-width: 87.5rem;
+  margin: 0 auto;
+}
+
+div.wrapper > div.header {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  padding: 0.625rem 0;
+}
+
 div.validation-error {
   color: #f00;
   font-weight: 600;
@@ -63,16 +77,20 @@ ul.grid > li.footer > ul.footer-item {
   padding: 0.625rem;
   list-style-type: none;
 }
+
 ul.grid > li.header > ul.header-item {
   text-align: center;
   font-weight: 700;
 }
+
 ul.grid > li.footer {
   background-color: #f5f5f5;
 }
+
 ul.grid > li.body > ul.body-item:nth-child(odd) {
   background-color: #f5f5f5;
 }
+
 ul.grid > li.body > ul.body-item:hover {
   background-color: #fafafa;
 }
@@ -128,13 +146,11 @@ table.grid > tbody > tr > td > a {
   text-overflow: ellipsis;
   overflow: hidden;
 }
-
 /* table grid 끝 */
 
 /* grid style 시작 */
 div.grid {
   display: grid;
-  padding: 0 1.25rem;
 }
 
 div.grid > div.btn-group {
@@ -173,7 +189,6 @@ ul.articles > li.body > ul.body-item,
 ul.articles > li.header > ul.header-item {
   grid-template-columns: 1fr minmax(10rem, auto) 4.5rem 11rem 11rem;
 }
-
 /* 글 목록 style 끝 */
 
 /* 글쓰기 style 시작 */
@@ -240,6 +255,7 @@ div.member-update {
   row-gap: 0.625rem;
   align-items: center;
 }
+
 div.member-view {
   grid-template-columns: 7.5rem 1fr;
   grid-template-rows: repeat(4, minmax(1.75rem, auto)) 1fr;
@@ -249,15 +265,16 @@ div.member-view {
 /* 회원가입 style 끝 */
 
 /* 회원 목록 style 시작 */
-
 ul.member-list > li.body > ul.body-item,
 ul.member-list > li.header > ul.header-item {
   grid-template-columns: repeat(3, 1fr);
 }
 /* 회원 목록 style 끝 */
 
+/* 회원 목록 style 시작 */
 div.login {
   grid-template-columns: 7.5rem 1fr;
   grid-template-rows: repeat(2, minmax(1.75rem, auto)) 1fr;
   row-gap: 0.625rem;
 }
+/* 회원 목록 style 끝 */

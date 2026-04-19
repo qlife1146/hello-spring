@@ -10,10 +10,10 @@
         <relativePath /> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.ktdsuniversity.edu</groupId>
-    <artifactId>hello-spring</artifactId>
+    <artifactId>hello-spring2</artifactId>
     <version>0.0.1</version>
     <packaging>war</packaging>
-    <name>hello-spring</name>
+    <name>hello-spring2</name>
     <description />
     <url />
     <licenses>
@@ -70,6 +70,11 @@
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
@@ -104,6 +109,11 @@
             <artifactId>mybatis-spring-boot-starter-test</artifactId>
             <version>4.0.1</version>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-taglibs</artifactId>
+            <scope>compile</scope>
         </dependency>
     </dependencies>
 

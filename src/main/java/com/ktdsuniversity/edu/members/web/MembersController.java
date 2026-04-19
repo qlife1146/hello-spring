@@ -1,6 +1,12 @@
 package com.ktdsuniversity.edu.members.web;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -20,14 +26,25 @@ import com.ktdsuniversity.edu.members.vo.response.DuplicateResultVO;
 import com.ktdsuniversity.edu.members.vo.response.SearchResultVO;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 @Controller
 public class MembersController {
+  private static final Logger logger = LoggerFactory.getLogger(MembersController.class);
 
   @Autowired
   private MembersService membersService;
+
+  @ModelAttribute("registVO")
+  public RegistVO registVO() {
+    return new RegistVO();
+  }
+
+  @ModelAttribute("loginVO")
+  public LoginVO loginVO() {
+    return new LoginVO();
+  }
 
   @ResponseBody
   @GetMapping("/regist/check/duplicate/{email}")
@@ -46,10 +63,15 @@ public class MembersController {
   }
 
   @GetMapping("/regist")
-  public String viewRegistPage() {
+  public String viewRegistPage(Authentication authentication) {
+    if (authentication != null && authentication.getPrincipal() instanceof MembersVO) {
+      return "redirect:/";
+    }
+
     return "members/regist";
   }
 
+  @PreAuthorize("isAnonymous()")
   @PostMapping("/regist")
   public String doRegistAction(
       @Valid @ModelAttribute RegistVO registVO,
@@ -61,8 +83,8 @@ public class MembersController {
       return "members/regist";
     }
     boolean createResult = this.membersService.createNewMember(registVO);
-    System.out.println("회원 가입 결과? " + createResult);
-    return "redirect:/";
+    logger.debug("회원 가입 결과: {}", createResult);
+    return "redirect:/login";
   }
 
   /*
@@ -71,6 +93,7 @@ public class MembersController {
    * /member/update/사용자아이디 ==> 회원 정보 수정 하기.
    * /member/delete?id=사용자아이디 ==> 회원 정보 삭제 하기.
    */
+  @PreAuthorize("isAuthenticated() and #email == authentication.principal.email")
   @GetMapping("/member/view/{email}")
   public String viewMemberPage(@PathVariable String email,
       Model model) {
@@ -79,6 +102,7 @@ public class MembersController {
     return "members/view";
   }
 
+  @PreAuthorize("isAuthenticated() and #email == authentication.principal.email")
   @GetMapping("/member/update/{email}")
   public String viewUpdatePage(@PathVariable String email,
       Model model) {
@@ -87,19 +111,21 @@ public class MembersController {
     return "members/update";
   }
 
+  @PreAuthorize("isAuthenticated() and #email == authentication.principal.email")
   @PostMapping("/member/update/{email}")
   public String doUpdateAction(@PathVariable String email,
       UpdateVO updateVO) {
     updateVO.setEmail(email);
     boolean updateResult = this.membersService.updateMemberByEmail(updateVO);
-    System.out.println("수정 결과? " + updateResult);
+    logger.debug("수정 결과: {}", updateResult);
     return "redirect:/member/view/" + email;
   }
 
-  @GetMapping("/member/delete")
+  @PreAuthorize("isAuthenticated() and #id == authentication.principal.email")
+  @PostMapping("/member/delete")
   public String doDeleteAction(@RequestParam String id) {
     boolean updateResult = this.membersService.deleteMemberByEmail(id);
-    System.out.println("삭제 결과? " + updateResult);
+    logger.debug("삭제 결과: {}", updateResult);
     return "redirect:/member";
   }
 
@@ -118,35 +144,46 @@ public class MembersController {
   }
 
   @GetMapping("/login")
-  public String viewLoginPage() {
-    return "members/login";
-  }
-
-  @PostMapping("/login")
-  public String doLoginAction(
-      @Valid @ModelAttribute LoginVO loginVO,
-      BindingResult bindingResult,
-      Model model,
-      HttpServletRequest request) {
-    if (bindingResult.hasErrors()) {
-      model.addAttribute("loginData", loginVO);
+  public String viewLoginPage(Authentication authentication) {
+    if (authentication != null && authentication.getPrincipal() instanceof MembersVO) {
       return "redirect:/";
     }
 
-    String userIp = request.getRemoteAddr();
+    return "members/login";
+  }
 
-    loginVO.setIp(userIp);
+  @PreAuthorize("isAuthenticated()")
+  @PostMapping("/logout")
+  public String doLogoutAction(
+      Authentication authentication,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    LogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+    logoutHandler.logout(request, response, authentication);
 
-    MembersVO member = this.membersService.findMemberByEmailAndPassword(loginVO);
+    return "redirect:/login";
+  }
 
-    request.getSession().invalidate(); // 서버 세션 삭제(~= 로그아웃)
-    // request.getSession(). // HttpRequestHeader로 전달된 JSESSIONID 객체 반환
-    // request.getSession(true). // 기존 JSESSIONID로 발급된 세션 객체는 버리고 새로운 ID의 세션 객체 생성 후
-    // 반환
-    HttpSession session = request.getSession(true);
+  @PreAuthorize("isAuthenticated()")
+  @PostMapping("/delete-me")
+  public String doDeleteAction(
+      Authentication authentication,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    MembersVO loginMember = (MembersVO) authentication.getPrincipal();
 
-    session.setAttribute("__LOGIN_DATA__", member);
+    logger.debug("🔔 login Member: {}", loginMember.getEmail());
+    // 2. MEMBERS 테이블에서 회원 정보를 이메일을 이용해 삭제
+    boolean deleteResult = this.membersService.deleteMemberByEmail(loginMember.getEmail());
+    logger.debug("🗑️ 회원 삭제 결과: {}", deleteResult);
+    if (deleteResult) {
+      LogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+      logoutHandler.logout(request, response, authentication);
 
+      // 4. "members/deletesuccess" 페이지 표시
+      // "회원 탈퇴가 완료되었습니다. 다음에 다시 만나요!"
+      return "members/deletesuccess";
+    }
     return "redirect:/";
   }
 

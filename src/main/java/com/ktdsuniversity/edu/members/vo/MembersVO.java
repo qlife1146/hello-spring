@@ -1,5 +1,7 @@
 package com.ktdsuniversity.edu.members.vo;
 
+import java.util.List;
+
 public class MembersVO {
 
   private String email;
@@ -15,6 +17,7 @@ public class MembersVO {
   private String latestLoginFailDate;
   private String blockYn;
   private String fileGroupId;
+  private List<String> roles;
 
   public String getSalt() {
     return this.salt;
@@ -118,6 +121,14 @@ public class MembersVO {
 
   public void setPassword(String password) {
     this.password = password;
+  }
+
+  public List<String> getRoles() {
+    return this.roles;
+  }
+
+  public void setRoles(List<String> roles) {
+    this.roles = roles;
   }
 
 }

@@ -2,7 +2,11 @@ package com.ktdsuniversity.edu.board.web;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -15,17 +19,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.ktdsuniversity.edu.board.enums.ReadType;
 import com.ktdsuniversity.edu.board.service.BoardService;
 import com.ktdsuniversity.edu.board.vo.BoardVO;
+import com.ktdsuniversity.edu.board.vo.request.SearchListVO;
 import com.ktdsuniversity.edu.board.vo.request.UpdateVO;
 import com.ktdsuniversity.edu.board.vo.request.WriteVO;
 import com.ktdsuniversity.edu.board.vo.response.SearchResultVO;
 import com.ktdsuniversity.edu.members.vo.MembersVO;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
 @Controller
 public class BoardController {
+  private static final Logger logger = LoggerFactory.getLogger(BoardController.class);
 
   /**
    * 빈 컨테이너에 들어있는 객체 중 타입이 일치하는 객체를 할당 받는다.
@@ -33,10 +37,15 @@ public class BoardController {
   @Autowired
   private BoardService boardService;
 
-  @GetMapping("/")
-  public String viewListPage(Model model) {
+  @ModelAttribute("writeVO")
+  public WriteVO writeVO() {
+    return new WriteVO();
+  }
 
-    SearchResultVO searchResult = this.boardService.findAllBoard();
+  @GetMapping("/")
+  public String viewListPage(Model model, SearchListVO searchListVO) {
+
+    SearchResultVO searchResult = this.boardService.findAllBoard(searchListVO);
 
     // 게시글의 목록을 조회.
     List<BoardVO> list = searchResult.getResult();
@@ -46,29 +55,28 @@ public class BoardController {
 
     model.addAttribute("searchResult", list);
     model.addAttribute("searchCount", searchCount);
+    model.addAttribute("pagination", searchListVO);
 
     return "board/newlist";
   }
 
   // 게시글 등록 화면 보여주는 EndPoint
+  @PreAuthorize("isAuthenticated()")
   @GetMapping("/write")
-  public String viewWritePage(HttpServletRequest request) {
-    HttpSession session = request.getSession(false);
-    if (session == null || session.getAttribute("__LOGIN_DATA__") == null) {
-      return "redirect:/login";
-    }
+  public String viewWritePage() {
     return "board/write";
   }
 
   // 게시글을 등록하는 EndPoint
+  @PreAuthorize("isAuthenticated()")
   @PostMapping("/write")
-  public String doWriteAction(
-      @Valid @ModelAttribute WriteVO writeVO,
+  public String doWriteAction(@Valid @ModelAttribute WriteVO writeVO,
       // @Valid의 결과를 받아오는 파라미터.
       // 반드시 @Valid 파라미터 이후에 작성!
       BindingResult bindingResult,
       Model model,
-      HttpServletRequest request) {
+      Authentication authentication) {
+
     // 사용자의 입력값을 검증 했을 때, 에러가 있다면
     if (bindingResult.hasErrors()) {
       // 브라우저에게 "board/write" 페이지를 보여주도록 하고
@@ -77,24 +85,16 @@ public class BoardController {
       return "board/write";
     }
 
-    // 로그인 데이터(__LOGIN_DATA__)에서 로그인한 사용자의 이메일 취득
-    HttpSession session = request.getSession(false);
-    if (session == null) {
-      return "redirect:/login";
-    }
-    MembersVO loginMember = (MembersVO) session.getAttribute("__LOGIN_DATA__");
-    if (loginMember == null) {
-      return "redirect:/login";
-    }
+    // 로그인 한 사용자의 인증 정보에서 이메일을 가져온다.
+    MembersVO loginMember = (MembersVO) authentication.getPrincipal();
     writeVO.setEmail(loginMember.getEmail());
 
-    System.out.println(writeVO.getSubject());
-    System.out.println(writeVO.getEmail());
-    System.out.println(writeVO.getContent());
+    logger.debug("{}\n{}\n{}\n", writeVO.getSubject(), writeVO.getEmail(), writeVO.getContent());
+
     // create, update, delete => 성공/실패 여부 반환.
     boolean createResult = this.boardService.createNewBoard(writeVO);
 
-    System.out.println("게시글 생성 성공? " + createResult);
+    logger.debug("게시물 생성 결과: {}", createResult);
 
     // redirect: 브라우저에게 다음 End Point를 요청하도록 지시.
     // redirect:/ ==> 브라우저에게 "/" endpoint 로 이동하도록 지시.
@@ -119,29 +119,49 @@ public class BoardController {
     return "board/view";
   }
 
-  @GetMapping("/delete")
+  @PreAuthorize("isAuthenticated()")
+  @PostMapping("/delete")
   public String doDeleteAction(@RequestParam String id) {
 
     boolean deleteResult = this.boardService.deleteBoardByArticleId(id);
-    System.out.println("삭제 결과? " + deleteResult);
+    logger.debug("게시물 삭제 결과: {}", deleteResult);
+
     return "redirect:/";
 
   }
 
+  @PreAuthorize("hasRole('RL-20260414-000001')")
+  @PostMapping("/delete/all")
+  public String doDeleteAllAction() {
+    boolean deleteResult = this.boardService.deleteAllBoard();
+    logger.debug("전체 삭제 결과: {}", deleteResult);
+
+    return "redirect:/";
+  }
+
+  @PreAuthorize("isAuthenticated()")
   @GetMapping("/update/{articleId}")
-  public String viewUpdatePage(@PathVariable String articleId, Model model) {
+  public String viewUpdatePage(
+      @PathVariable String articleId,
+      Model model) {
     BoardVO data = this.boardService.findBoardByArticleId(articleId, ReadType.UPDATE);
     model.addAttribute("article", data);
     return "board/update";
   }
 
+  @PreAuthorize("isAuthenticated()")
   @PostMapping("/update/{articleId}")
   public String doUpdateAction(@PathVariable String articleId,
-      UpdateVO updateVO) {
+      UpdateVO updateVO,
+      Authentication authentication) {
+
     updateVO.setId(articleId);
 
+    MembersVO loginMember = (MembersVO) authentication.getPrincipal();
+    updateVO.setEmail(loginMember.getEmail());
+
     boolean updateResult = this.boardService.updateBoardByArticleId(updateVO);
-    System.out.println("수정 성공? " + updateResult);
+    logger.debug("게시물 수정 결과: {}", updateResult);
 
     return "redirect:/view/" + articleId;
   }
